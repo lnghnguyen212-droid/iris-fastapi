@@ -230,7 +230,7 @@ async def sso_callback(request: Request, code: str):
         url="/",
         status_code=303
     )
-    @app.get("/api/me")
+@app.get("/api/me")
 def current_account(request: Request):
     username = request.session.get("user")
 
