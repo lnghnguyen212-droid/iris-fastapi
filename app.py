@@ -191,8 +191,33 @@ DA4_URL = os.getenv(
 ).rstrip("/")
 
 
+@app.get("/sso/start")
+def sso_start(request: Request):
+    state = secrets.token_urlsafe(32)
+    request.session["sso_state"] = state
+
+    params = urlencode({"state": state})
+
+    return RedirectResponse(
+        f"{DA4_URL}/sso/authorize/da1?{params}"
+    )
+
+
 @app.get("/sso/callback")
-async def sso_callback(request: Request, code: str):
+async def sso_callback(
+    request: Request,
+    code: str,
+    state: str
+):
+    expected = request.session.pop("sso_state", None)
+
+    if not expected or not secrets.compare_digest(
+        expected.encode(), state.encode()
+    ):
+        raise HTTPException(
+            403,
+            "Phiên xác thực SSO không hợp lệ!"
+        )
 
     secret = os.getenv("SSO_DA1_SECRET")
 
@@ -222,7 +247,6 @@ async def sso_callback(request: Request, code: str):
             detail="Xác thực SSO thất bại hoặc mã đã hết hạn!"
         )
 
-    # Tao session rieng cho DA1
     request.session.clear()
     request.session["user"] = username
     request.session["auth_source"] = "da4"
