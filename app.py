@@ -148,15 +148,27 @@ def api_register(username: str = Form(...), password: str = Form(...)):
     return {"message": "Đăng ký thành công"}
 
 @app.post("/login")
-def api_login(request: Request, username: str = Form(...), password: str = Form(...)):
-    # Gọi hàm login_user từ module auth của bạn
-    user = login_user(username, password)
-    if not user:
-        raise HTTPException(status_code=400, detail="Tên đăng nhập hoặc mật khẩu không chính xác!")
-    
-    # Lưu phiên đăng nhập vào session
+def api_login(
+    request: Request,
+    username: str = Form(...),
+    password: str = Form(...)
+):
+    success, message = login_user(username, password)
+
+    if not success:
+        raise HTTPException(
+            status_code=401,
+            detail=message
+        )
+
+    request.session.clear()
     request.session["user"] = username
-    return {"message": "Đăng nhập thành công", "username": username}
+    request.session["auth_source"] = "local"
+
+    return {
+        "message": "Đăng nhập thành công",
+        "username": username
+    }
 
 @app.post("/logout")
 def api_logout(request: Request):
