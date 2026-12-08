@@ -230,6 +230,17 @@ async def sso_callback(request: Request, code: str):
         url="/",
         status_code=303
     )
+    @app.get("/api/me")
+def current_account(request: Request):
+    username = request.session.get("user")
+
+    if not username:
+        raise HTTPException(
+            status_code=401,
+            detail="Chưa đăng nhập"
+        )
+
+    return {"username": username}
 @app.get("/", response_class=HTMLResponse)
 def home():
     return """
@@ -990,6 +1001,25 @@ def home():
                 }
             });
         });
+        async function restoreLogin() {
+    try {
+        const res = await fetch("/api/me");
+
+        if (!res.ok) return;
+
+        const data = await res.json();
+
+        document.getElementById("currentUser").textContent =
+            data.username;
+
+        closeAuthModal();
+
+    } catch (error) {
+        console.error("Không thể khôi phục phiên đăng nhập", error);
+    }
+}
+
+restoreLogin();
 
         const pasteZone = document.getElementById('pasteZone');
         if(pasteZone) {
