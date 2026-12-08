@@ -1,3 +1,7 @@
+import os
+import httpx
+
+from fastapi.responses import RedirectResponse
 import io
 import joblib
 import numpy as np
@@ -13,7 +17,12 @@ from database import init_db
 app = FastAPI(title="IrisClassifier Full Dashboard")
 
 # Cấu hình SessionMiddleware
-app.add_middleware(SessionMiddleware, secret_key="iris-classifier-secret-key-2026")
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.environ["SESSION_SECRET"],
+    same_site="lax",
+    https_only=True
+)
 
 # Thêm hàm startup_event gọi init_db()
 @app.on_event("startup")
@@ -174,7 +183,53 @@ def api_login(
 def api_logout(request: Request):
     request.session.clear()
     return {"message": "Đăng xuất thành công"}
+# Xac thuc tap trung tu DA4
+DA4_URL = os.getenv(
+    "DA4_URL",
+    "https://mlhub-da4-app.onrender.com"
+).rstrip("/")
 
+
+@app.get("/sso/callback")
+async def sso_callback(request: Request, code: str):
+
+    secret = os.getenv("SSO_DA1_SECRET")
+
+    if not secret:
+        raise HTTPException(
+            status_code=503,
+            detail="Chưa cấu hình SSO_DA1_SECRET"
+        )
+
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.post(
+                f"{DA4_URL}/api/sso/verify",
+                json={
+                    "code": code,
+                    "project": "da1",
+                    "client_secret": secret
+                }
+            )
+
+        response.raise_for_status()
+        username = response.json()["username"]
+
+    except (httpx.HTTPError, KeyError, ValueError):
+        raise HTTPException(
+            status_code=401,
+            detail="Xác thực SSO thất bại hoặc mã đã hết hạn!"
+        )
+
+    # Tao session rieng cho DA1
+    request.session.clear()
+    request.session["user"] = username
+    request.session["auth_source"] = "da4"
+
+    return RedirectResponse(
+        url="/",
+        status_code=303
+    )
 @app.get("/", response_class=HTMLResponse)
 def home():
     return """
